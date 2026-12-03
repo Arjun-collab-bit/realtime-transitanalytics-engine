@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: transit
+    folder: Transit
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

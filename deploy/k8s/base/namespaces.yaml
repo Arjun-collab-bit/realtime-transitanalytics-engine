@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: transit-ingestion
+  labels: {app.kubernetes.io/part-of: transit}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: transit-processing
+  labels: {app.kubernetes.io/part-of: transit}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: transit-serving
+  labels: {app.kubernetes.io/part-of: transit}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: transit-monitoring
+  labels: {app.kubernetes.io/part-of: transit}

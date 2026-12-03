@@ -1,0 +1,65 @@
+{
+  "processor": {
+    "failure": "processor SIGKILL, down 20 s",
+    "recovery_s_after_restart": 3.1,
+    "window_s": 44,
+    "kafka_valid_events": 13200,
+    "clickhouse_events": 13200,
+    "clickhouse_rows_final": 13200,
+    "missing": 0,
+    "duplicates_after_final": 0,
+    "complete": true,
+    "run_at": "2026-12-03 16:20:46"
+  },
+  "clickhouse": {
+    "failure": "ClickHouse stopped 45 s",
+    "live_cache_age_during_outage_s": 0.14,
+    "window_s": 82,
+    "kafka_valid_events": 24480,
+    "clickhouse_events": 24480,
+    "clickhouse_rows_final": 24480,
+    "missing": 0,
+    "duplicates_after_final": 0,
+    "complete": true,
+    "run_at": "2026-12-03 16:22:35"
+  },
+  "redis": {
+    "failure": "Redis restart",
+    "live_cache_fresh_again_s": 0.1,
+    "window_s": 16,
+    "kafka_valid_events": 4470,
+    "clickhouse_events": 4470,
+    "clickhouse_rows_final": 4470,
+    "missing": 0,
+    "duplicates_after_final": 0,
+    "complete": true,
+    "run_at": "2026-12-03 16:23:11"
+  },
+  "broker": {
+    "failure": "Kafka broker (Redpanda) restart",
+    "recovery_s_after_restart": 0.0,
+    "window_s": 21,
+    "kafka_valid_events": 5958,
+    "clickhouse_events": 5958,
+    "clickhouse_rows_final": 5958,
+    "missing": 0,
+    "duplicates_after_final": 0,
+    "complete": true,
+    "run_at": "2026-12-03 16:23:53"
+  },
+  "dispatcher": {
+    "failure": "dispatcher SIGKILL, down 30 s",
+    "before": {
+      "alerts": 334,
+      "unique_alert_ids": 334,
+      "same_incident_notified_twice": 0
+    },
+    "after": {
+      "alerts": 337,
+      "unique_alert_ids": 337,
+      "same_incident_notified_twice": 0
+    },
+    "no_double_notifications": true,
+    "run_at": "2026-12-03 16:25:10"
+  }
+}

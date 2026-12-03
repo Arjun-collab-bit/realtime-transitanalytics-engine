@@ -1,0 +1,59 @@
+# Shared, non-secret settings. One copy per namespace that runs app pods.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: transit-config
+  namespace: transit-serving
+data:
+  KAFKA_BOOTSTRAP: transit-kafka-kafka-bootstrap.transit-ingestion.svc:9092
+  REDIS_URL: redis://redis.transit-serving.svc:6379/0
+  CLICKHOUSE_HOST: clickhouse-transit.transit-serving.svc
+  CLICKHOUSE_PORT: "8123"
+  CLICKHOUSE_DB: transit
+  RATE_LIMIT_PER_MIN: "120"
+  DWELL_LIMIT_S: "300"
+  SIGNAL_LOSS_S: "300"
+  BUNCHING_S: "90"
+  OFF_ROUTE_M: "200"
+  Z_THRESHOLD: "3.0"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: transit-config
+  namespace: transit-processing
+data:
+  KAFKA_BOOTSTRAP: transit-kafka-kafka-bootstrap.transit-ingestion.svc:9092
+  REDIS_URL: redis://redis.transit-serving.svc:6379/0
+  CLICKHOUSE_HOST: clickhouse-transit.transit-serving.svc
+  CLICKHOUSE_PORT: "8123"
+  CLICKHOUSE_DB: transit
+  RATE_LIMIT_PER_MIN: "120"
+  DWELL_LIMIT_S: "300"
+  SIGNAL_LOSS_S: "300"
+  BUNCHING_S: "90"
+  OFF_ROUTE_M: "200"
+  Z_THRESHOLD: "3.0"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: transit-config
+  namespace: transit-ingestion
+data:
+  KAFKA_BOOTSTRAP: transit-kafka-kafka-bootstrap.transit-ingestion.svc:9092
+  REDIS_URL: redis://redis.transit-serving.svc:6379/0
+  CLICKHOUSE_HOST: clickhouse-transit.transit-serving.svc
+  CLICKHOUSE_PORT: "8123"
+  CLICKHOUSE_DB: transit
+  RATE_LIMIT_PER_MIN: "120"
+  DWELL_LIMIT_S: "300"
+  SIGNAL_LOSS_S: "300"
+  BUNCHING_S: "90"
+  OFF_ROUTE_M: "200"
+  Z_THRESHOLD: "3.0"
+# Secrets (JWT_SECRET, DEMO_USERS, CLICKHOUSE_USER/PASSWORD, SLACK_WEBHOOK_URL,
+# PAGERDUTY_ROUTING_KEY) are not stored in Git. Create them per namespace, e.g.
+#   kubectl -n transit-serving create secret generic transit-secrets \
+#     --from-literal=JWT_SECRET=... --from-literal=CLICKHOUSE_USER=transit ...
+# or sync them from a vault with External Secrets Operator.

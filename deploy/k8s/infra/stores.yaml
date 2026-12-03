@@ -1,0 +1,66 @@
+# Redis (hot cache) with a replica, and ClickHouse via the Altinity operator.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: transit-serving
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels: {app: redis}
+  template:
+    metadata:
+      labels: {app: redis}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          args: ["--appendonly", "yes", "--maxmemory", "2gb", "--maxmemory-policy", "volatile-lru"]
+          ports: [{containerPort: 6379}]
+          resources:
+            requests: {cpu: 250m, memory: 2Gi}
+          readinessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+          volumeMounts: [{name: data, mountPath: /data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: transit-serving
+spec:
+  selector: {app: redis}
+  ports: [{port: 6379}]
+# For automatic failover replace this StatefulSet with the Bitnami redis chart
+# (replication + Sentinel, 3 nodes); the services use REDIS_URL only.
+---
+apiVersion: clickhouse.altinity.com/v1
+kind: ClickHouseInstallation
+metadata:
+  name: transit
+  namespace: transit-serving
+spec:
+  configuration:
+    clusters:
+      - name: transit
+        layout:
+          shardsCount: 1
+          replicasCount: 2
+    users:
+      transit/networks/ip: ["10.0.0.0/8"]
+      transit/password_sha256_hex: CHANGE_ME
+  defaults:
+    templates:
+      dataVolumeClaimTemplate: data
+  templates:
+    volumeClaimTemplates:
+      - name: data
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: {requests: {storage: 200Gi}}

@@ -1,0 +1,103 @@
+# Stream processor, alert dispatcher and (for staging) the fleet simulator.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stream-processor
+  namespace: transit-processing
+  labels: {app: stream-processor}
+spec:
+  replicas: 2              # KEDA changes this; never more than the topic's 6 partitions
+  selector:
+    matchLabels: {app: stream-processor}
+  template:
+    metadata:
+      labels: {app: stream-processor}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9101"
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
+      terminationGracePeriodSeconds: 60      # finish and commit the current batch
+      containers:
+        - name: processor
+          image: ghcr.io/transit-org/transit-app:latest
+          command: ["python", "services/processor/main.py"]
+          envFrom:
+            - configMapRef: {name: transit-config}
+            - secretRef: {name: transit-secrets}
+          env: [{name: METRICS_PORT, value: "9101"}, {name: SPOOL_DIR, value: /data/spool}]
+          ports: [{containerPort: 9101, name: metrics}]
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          volumeMounts: [{name: spool, mountPath: /data/spool}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: spool               # ClickHouse outage buffer; use a PVC to survive pod loss
+          emptyDir: {sizeLimit: 2Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alert-dispatcher-deployment
+  namespace: transit-serving
+  labels: {app: alert-dispatcher}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: alert-dispatcher}
+  template:
+    metadata:
+      labels: {app: alert-dispatcher}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9102"
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: dispatcher
+          image: ghcr.io/transit-org/transit-app:latest
+          command: ["python", "services/dispatcher/main.py"]
+          envFrom:
+            - configMapRef: {name: transit-config}
+            - secretRef: {name: transit-secrets}
+          env: [{name: METRICS_PORT, value: "9102"}]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fleet-simulator
+  namespace: transit-ingestion
+  labels: {app: fleet-simulator}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: fleet-simulator}
+  template:
+    metadata:
+      labels: {app: fleet-simulator}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: simulator
+          image: ghcr.io/transit-org/transit-app:latest
+          command: ["python", "services/simulator/main.py"]
+          envFrom: [{configMapRef: {name: transit-config}}]
+          env: [{name: NUM_VEHICLES, value: "300"}]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}

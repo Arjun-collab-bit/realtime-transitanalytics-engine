@@ -1,0 +1,17 @@
+[PASS] API ready (redis + clickhouse)
+[PASS] wrong password rejected - 401
+[PASS] request without token rejected - 401
+[PASS] login
+[PASS] live vehicles in hot cache - 300 vehicles
+[PASS] hot cache is fresh - newest update 0.71s old
+[PASS] websocket with bad token rejected - WebSocketBadStatusException
+[PASS] websocket snapshot + live push - snapshot 8, first push after 0.35s
+[PASS] historical performance from ClickHouse - OTP 63.34%, avg delay 166.0s
+[PASS] segment congestion - 1541 segments
+[PASS] stringline - 14 trips
+[PASS] alerts dispatched - 200 alerts: BUS_BUNCHING, DELAY_ANOMALY, EXCESSIVE_DWELL, OFF_ROUTE, SEVERE_DELAY, SIGNAL_LOSS
+[PASS] no duplicate notifications
+[PASS] no duplicate rows in ClickHouse - 822759 rows, 0 duplicates
+[PASS] rate limit returns 429 - first 429 at request 121
+
+15/15 checks passed

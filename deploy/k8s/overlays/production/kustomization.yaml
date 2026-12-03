@@ -1,0 +1,16 @@
+# Production overlay. CI updates the image tag here (kustomize edit set image),
+# and ArgoCD syncs the cluster to whatever this folder says (GitOps).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - ../../infra
+images:
+  - name: ghcr.io/transit-org/transit-app
+    newTag: latest
+patches:
+  - target: {kind: Deployment, name: fleet-simulator}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 0

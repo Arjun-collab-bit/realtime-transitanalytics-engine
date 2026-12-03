@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces.yaml
+  - config.yaml
+  - api.yaml
+  - workers.yaml
+  - keda.yaml
+images:
+  - name: ghcr.io/transit-org/transit-app
+    newTag: latest

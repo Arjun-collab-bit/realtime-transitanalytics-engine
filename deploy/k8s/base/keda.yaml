@@ -1,0 +1,69 @@
+# Event-driven autoscaling (KEDA). Streaming consumers scale on Kafka lag, not
+# CPU: a consumer that falls behind can sit at low CPU while lag grows.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: alert-dispatcher-scaler
+  namespace: transit-serving
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: alert-dispatcher-deployment
+  minReplicaCount: 2          # high-availability minimum
+  maxReplicaCount: 3          # alerts topic has 3 partitions
+  pollingInterval: 10
+  cooldownPeriod: 300         # wait 5 min before scaling down (no flapping)
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: transit-kafka-kafka-bootstrap.transit-ingestion.svc:9092
+        consumerGroup: alert-dispatch-group
+        topic: transit.alerts.triggered
+        lagThreshold: "100"
+        offsetResetPolicy: latest
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: stream-processor-scaler
+  namespace: transit-processing
+spec:
+  scaleTargetRef:
+    name: stream-processor
+  minReplicaCount: 2
+  maxReplicaCount: 6          # one consumer per partition at most
+  pollingInterval: 10
+  cooldownPeriod: 300
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: transit-kafka-kafka-bootstrap.transit-ingestion.svc:9092
+        consumerGroup: transit-processor
+        topic: transit.rt.vehicle_positions
+        lagThreshold: "5000"
+        offsetResetPolicy: latest
+---
+# The API scales on open WebSocket connections (from Prometheus), so a surge of
+# dashboards during a major incident adds pods before the existing ones saturate.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: serving-api-scaler
+  namespace: transit-serving
+spec:
+  scaleTargetRef:
+    name: serving-api
+  minReplicaCount: 2
+  maxReplicaCount: 20
+  cooldownPeriod: 300
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.transit-monitoring.svc:9090
+        query: sum(ws_active_connections)
+        threshold: "1000"     # target connections per pod
+    - type: cpu
+      metricType: Utilization
+      metadata:
+        value: "70"

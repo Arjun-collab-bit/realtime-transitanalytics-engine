@@ -1,0 +1,40 @@
+# Platform (SRE) alerts - thresholds from the Phase 3 "Pipeline Monitoring" table.
+groups:
+  - name: pipeline
+    rules:
+      - alert: ConsumerLagHigh
+        expr: sum(processor_consumer_lag) > 10000
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Processor is more than 10k messages behind; the dashboard shows stale data"
+      - alert: ProcessingLatencyHigh
+        expr: histogram_quantile(0.99, sum(rate(processor_event_latency_seconds_bucket[1m])) by (le)) > 2
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "p99 event-to-processed latency above the 2 s SLA"
+      - alert: ApiLatencyHigh
+        expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (le)) > 0.5
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "API p99 latency above 500 ms"
+      - alert: ClickHouseSpooling
+        expr: processor_spooled_rows > 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "ClickHouse unreachable - processor is spooling rows to disk"
+      - alert: DeadLetterRate
+        expr: rate(processor_events_total{result="invalid"}[5m]) > 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 1 invalid message per second sent to the dead-letter topic"
+      - alert: ServiceDown
+        expr: up{job=~"api|processor|dispatcher"} == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.job }} is not reachable"

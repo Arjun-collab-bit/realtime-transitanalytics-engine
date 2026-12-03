@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transit Operations - Live</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/deck.gl@9.0.38/dist.min.js"></script>
+</head>
+<body>
+  <div id="login" class="overlay hidden">
+    <form id="login-form" class="card">
+      <h1>Transit Operations</h1>
+      <p class="muted">Sign in to see the live fleet.</p>
+      <label>User <input name="username" value="dispatcher" autocomplete="username"></label>
+      <label>Password <input name="password" type="password" value="dispatcher123" autocomplete="current-password"></label>
+      <button type="submit">Sign in</button>
+      <p id="login-error" class="error"></p>
+    </form>
+  </div>
+
+  <header>
+    <div class="brand">Transit Operations <span class="muted">Berlin demo network</span></div>
+    <div class="kpis">
+      <div class="kpi"><span id="kpi-fleet">-</span><label>active vehicles</label></div>
+      <div class="kpi"><span id="kpi-otp">-</span><label>on-time, 15 min</label></div>
+      <div class="kpi"><span id="kpi-delay">-</span><label>avg delay</label></div>
+      <div class="kpi"><span id="kpi-latency">-</span><label>data age</label></div>
+    </div>
+    <div class="conn"><span id="ws-dot" class="dot"></span><span id="ws-text">connecting</span>
+      <button id="logout" class="link">Sign out</button></div>
+  </header>
+
+  <main>
+    <section id="map-wrap">
+      <div id="map"></div>
+      <div class="map-controls card">
+        <label><input type="checkbox" id="toggle-congestion"> Segment congestion</label>
+        <label><input type="checkbox" id="toggle-heatmap"> Delay heatmap</label>
+        <label>Route
+          <select id="route-filter"><option value="">All routes</option></select>
+        </label>
+      </div>
+      <div class="legend card">
+        <div><i style="background:#3b82f6"></i>Early</div>
+        <div><i style="background:#22c55e"></i>On time</div>
+        <div><i style="background:#f59e0b"></i>Minor delay (2-10 min)</div>
+        <div><i style="background:#ef4444"></i>Severe delay (&gt;10 min)</div>
+        <div><i style="background:#d946ef"></i>Off route</div>
+        <div><i style="background:#94a3b8"></i>No signal</div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="panel">
+        <h2>Fleet status</h2>
+        <div id="status-bar" class="stack"></div>
+        <div id="status-legend" class="small muted"></div>
+      </div>
+      <div class="panel">
+        <h2>Network on-time performance</h2>
+        <svg id="gauge" viewBox="0 0 200 110" width="100%" height="110"></svg>
+      </div>
+      <div class="panel">
+        <h2>Routes (last 15 min)</h2>
+        <table id="routes-table">
+          <thead><tr><th>Route</th><th>OTP</th><th>Avg</th><th>P90</th><th>Buses</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="panel grow">
+        <h2>Alerts <span id="alert-count" class="badge">0</span></h2>
+        <ul id="alerts"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <section id="drill" class="hidden">
+    <div class="drill-head">
+      <h2 id="drill-title">Vehicle</h2>
+      <div id="drill-facts" class="facts"></div>
+      <button id="drill-close" class="link">Close</button>
+    </div>
+    <div class="drill-body">
+      <div>
+        <h3>Stringline (time-distance, last 30 min)</h3>
+        <svg id="stringline" width="100%" height="230"></svg>
+        <p class="small muted">Solid: actual trips. Dashed: schedule. Flat stretches are dwell or traffic halts.</p>
+      </div>
+      <div>
+        <h3 id="hist-title">Delay distribution at next stop (24 h)</h3>
+        <svg id="histogram" width="100%" height="230"></svg>
+      </div>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>

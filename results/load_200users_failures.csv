@@ -1,0 +1,4 @@
+Method,Name,Error,Occurrences
+GET,/api/v1/segments/congestion,RemoteDisconnected('Remote end closed connection without response'),2
+GET,/api/v1/alerts/recent,RemoteDisconnected('Remote end closed connection without response'),1
+GET,/api/v1/network/performance,RemoteDisconnected('Remote end closed connection without response'),1

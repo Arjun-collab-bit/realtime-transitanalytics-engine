@@ -1,0 +1,96 @@
+# FastAPI REST + WebSocket gateway (also serves the dashboard).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: serving-api
+  namespace: transit-serving
+  labels: {app: serving-api}
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: serving-api}
+  template:
+    metadata:
+      labels: {app: serving-api}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: /metrics
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app: serving-api}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: api
+          image: ghcr.io/transit-org/transit-app:latest
+          workingDir: /app/services/api
+          command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--timeout-keep-alive", "75"]
+          ports: [{containerPort: 8000, name: http}]
+          envFrom:
+            - configMapRef: {name: transit-config}
+            - secretRef: {name: transit-secrets}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            failureThreshold: 6
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: serving-api
+  namespace: transit-serving
+spec:
+  selector: {app: serving-api}
+  ports: [{port: 80, targetPort: http, name: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: serving-api
+  namespace: transit-serving
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"   # long-lived WebSockets
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: nginx
+  tls: [{hosts: [transit.example.org], secretName: transit-tls}]
+  rules:
+    - host: transit.example.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: serving-api, port: {name: http}}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: serving-api
+  namespace: transit-serving
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: serving-api}

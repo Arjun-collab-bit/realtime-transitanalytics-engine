@@ -1,0 +1,75 @@
+# Kafka managed by the Strimzi operator (KRaft mode, 3 brokers across zones).
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaNodePool
+metadata:
+  name: brokers
+  namespace: transit-ingestion
+  labels: {strimzi.io/cluster: transit-kafka}
+spec:
+  replicas: 3
+  roles: [controller, broker]
+  storage:
+    type: persistent-claim
+    size: 100Gi
+    class: gp3
+  resources:
+    requests: {cpu: "1", memory: 4Gi}
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: Kafka
+metadata:
+  name: transit-kafka
+  namespace: transit-ingestion
+  annotations:
+    strimzi.io/node-pools: enabled
+    strimzi.io/kraft: enabled
+spec:
+  kafka:
+    version: 3.8.0
+    listeners:
+      - {name: plain, port: 9092, type: internal, tls: false}
+      - {name: tls, port: 9093, type: internal, tls: true}
+    rack:
+      topologyKey: topology.kubernetes.io/zone
+    config:
+      default.replication.factor: 3
+      min.insync.replicas: 2          # with acks=all: no loss if one broker dies
+      unclean.leader.election.enable: false
+      auto.create.topics.enable: false
+  entityOperator:
+    topicOperator: {}
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: transit.rt.vehicle-positions
+  namespace: transit-ingestion
+  labels: {strimzi.io/cluster: transit-kafka}
+spec:
+  topicName: transit.rt.vehicle_positions
+  partitions: 6
+  replicas: 3
+  config: {retention.ms: 86400000, compression.type: lz4}
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: transit.alerts.triggered
+  namespace: transit-ingestion
+  labels: {strimzi.io/cluster: transit-kafka}
+spec:
+  partitions: 3
+  replicas: 3
+  config: {retention.ms: 604800000}
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: transit.rt.dead-letter
+  namespace: transit-ingestion
+  labels: {strimzi.io/cluster: transit-kafka}
+spec:
+  topicName: transit.rt.dead_letter
+  partitions: 1
+  replicas: 3
+  config: {retention.ms: 604800000}

@@ -1,0 +1,9 @@
+phase3-transit-api-1 11.49% 59.09MiB / 384MiB
+phase3-transit-processor-1 8.81% 47.01MiB / 256MiB
+phase3-transit-grafana-1 1.83% 267.5MiB / 300MiB
+phase3-transit-dispatcher-1 0.93% 39.46MiB / 256MiB
+phase3-transit-simulator-1 2.66% 30.36MiB / 256MiB
+phase3-transit-prometheus-1 0.00% 153.7MiB / 256MiB
+phase3-transit-clickhouse-1 45.03% 688.2MiB / 900MiB
+phase3-transit-redpanda-1 46.34% 488MiB / 700MiB
+phase3-transit-redis-1 3.76% 45.08MiB / 320MiB

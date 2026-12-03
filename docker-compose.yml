@@ -1,0 +1,152 @@
+# Phase 3 - full local stack. Start with:  docker compose up -d --build
+# Dashboard http://localhost:8000  ·  API docs http://localhost:8000/docs
+# Grafana http://localhost:3000 (admin/admin)  ·  Prometheus http://localhost:9090
+
+x-app: &app
+  build: .
+  image: transit-app:local
+  restart: unless-stopped
+  mem_limit: 192m
+  env_file: .env
+  environment: &app-env
+    KAFKA_BOOTSTRAP: redpanda:9092
+    REDIS_URL: redis://redis:6379/0
+    CLICKHOUSE_HOST: clickhouse
+    CLICKHOUSE_PORT: "8123"
+  depends_on: &app-deps
+    redpanda-init:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+    clickhouse:
+      condition: service_healthy
+
+services:
+  # ------------------------------------------------------------ infrastructure
+  redpanda:
+    image: redpandadata/redpanda:v24.2.7
+    command:
+      - redpanda start
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+      - --smp 1
+      - --memory 512M
+      - --mode dev-container
+      - --default-log-level=warn
+    ports: ["19092:19092"]
+    mem_limit: 700m
+    volumes: [redpanda-data:/var/lib/redpanda/data]
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redpanda-init:
+    image: redpandadata/redpanda:v24.2.7
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        B="-X brokers=redpanda:9092"
+        rpk topic create transit.rt.vehicle_positions -p 6 -c retention.ms=86400000 $$B || true
+        rpk topic create transit.alerts.triggered -p 3 -c retention.ms=604800000 $$B || true
+        rpk topic create transit.rt.dead_letter -p 1 -c retention.ms=604800000 $$B || true
+        rpk topic list $$B
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-lru"]
+    ports: ["6379:6379"]
+    mem_limit: 320m
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8-alpine
+    environment:
+      CLICKHOUSE_DB: transit
+      CLICKHOUSE_USER: transit
+      CLICKHOUSE_PASSWORD: transit
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ports: ["8123:8123"]
+    mem_limit: 1400m
+    ulimits:
+      nofile: {soft: 262144, hard: 262144}
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./clickhouse/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./clickhouse/config.d/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping || exit 1"]
+      interval: 5s
+      retries: 30
+
+  # ------------------------------------------------------------ pipeline services
+  simulator:
+    <<: *app
+    command: ["python", "services/simulator/main.py"]
+
+  processor:
+    <<: *app
+    command: ["python", "services/processor/main.py"]
+    environment:
+      <<: *app-env
+      METRICS_PORT: "9101"
+    volumes: [processor-spool:/data/spool]
+
+  dispatcher:
+    <<: *app
+    command: ["python", "services/dispatcher/main.py"]
+    environment:
+      <<: *app-env
+      METRICS_PORT: "9102"
+
+  api:
+    <<: *app
+    working_dir: /app/services/api
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--timeout-keep-alive", "75", "--log-level", "warning"]
+    environment:
+      <<: *app-env
+      # the load test shares one account and IP, so it raises this from the shell
+      RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:-120}
+    ports: ["8000:8000"]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 10s
+      retries: 10
+
+  # ------------------------------------------------------------ monitoring
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+    ports: ["9090:9090"]
+    mem_limit: 256m
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    mem_limit: 300m
+    depends_on: [prometheus]
+
+volumes:
+  redpanda-data:
+  redis-data:
+  clickhouse-data:
+  processor-spool:
