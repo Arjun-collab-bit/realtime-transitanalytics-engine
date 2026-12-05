@@ -3,14 +3,17 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../base
-  - ../../infra
+- ../../base
+- ../../infra
 images:
-  - name: ghcr.io/transit-org/transit-app
-    newTag: latest
+- name: ghcr.io/transit-org/transit-app
+  newName: ghcr.io/arjun-collab-bit/realtime-transitanalytics-engine/transit-app
+  newTag: 6c7cff5e3e93d5123905917a138a26c7876dec49
 patches:
-  - target: {kind: Deployment, name: fleet-simulator}
-    patch: |-
-      - op: replace
-        path: /spec/replicas
-        value: 0
+- patch: |-
+    - op: replace
+      path: /spec/replicas
+      value: 0
+  target:
+    kind: Deployment
+    name: fleet-simulator
