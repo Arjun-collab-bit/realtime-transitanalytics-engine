@@ -86,10 +86,12 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - id: img                                   # registry paths must be lowercase
+        run: echo "ref=${REGISTRY}/${IMAGE_NAME,,}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
       - name: Vulnerability scan (fail on fixable CRITICAL/HIGH)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          image-ref: ${{ steps.img.outputs.ref }}
           format: table
           exit-code: "1"
           ignore-unfixed: true
@@ -106,7 +108,7 @@ jobs:
       - name: Update image tag
         run: |
           cd deploy/k8s/overlays/production
-          kustomize edit set image ghcr.io/transit-org/transit-app=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          kustomize edit set image ghcr.io/transit-org/transit-app=${REGISTRY}/${IMAGE_NAME,,}:${GITHUB_SHA}
       - name: Commit manifest change
         run: |
           git config user.name "github-actions[bot]"
