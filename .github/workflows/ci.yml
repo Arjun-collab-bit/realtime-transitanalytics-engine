@@ -111,7 +111,8 @@ jobs:
           kustomize edit set image ghcr.io/transit-org/transit-app=${REGISTRY}/${IMAGE_NAME,,}:${GITHUB_SHA}
       - name: Commit manifest change
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          # Commit as the user who pushed, so the deploy commit is attributed to them.
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
           git commit -am "chore(deploy): transit-app ${{ github.sha }}" || echo "no change"
           git push
